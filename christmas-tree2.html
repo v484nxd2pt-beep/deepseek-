@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>优化版 - Gemini3圣诞树粒子交互</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background-color: #0a0a1a;
+            color: #fff;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .container {
+            position: relative;
+            width: 100%;
+            max-width: 1000px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+            z-index: 10;
+            padding: 15px;
+            background: rgba(10, 10, 26, 0.7);
+            border-radius: 10px;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(100, 200, 255, 0.2);
+        }
+        
+        h1 {
+            font-size: 2.2rem;
+            margin-bottom: 8px;
+            background: linear-gradient(90deg, #ff3366, #33ccff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 0 10px rgba(51, 204, 255, 0.5);
+        }
+        
+        .canvas-container {
+            position: relative;
+            width: 700px;
+            height: 500px;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0, 150, 255, 0.3);
+            border: 1px solid rgba(100, 200, 255, 0.3);
+        }
+        
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        #treeCanvas {
+            z-index: 1;
+        }
+        
+        #particleCanvas {
+            z-index: 2;
+        }
+        
+        .controls {
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            z-index: 10;
+            flex-wrap: wrap;
+            padding: 0 10px;
+        }
+        
+        button {
+            background: rgba(30, 60, 120, 0.7);
+            color: #ccf;
+            border: 1px solid rgba(100, 180, 255, 0.5);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(5px);
+            margin: 3px;
+        }
+        
+        button:hover {
+            background: rgba(50, 100, 200, 0.8);
+            transform: translateY(-2px);
+            box-shadow: 0 3px 10px rgba(0, 150, 255, 0.4);
+        }
+        
+        .performance-info {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(10, 10, 26, 0.7);
+            padding: 10px 15px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(100, 200, 255, 0.2);
+        }
+        
+        .performance-controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(10, 10, 26, 0.7);
+            padding: 15px;
+            border-radius: 10px;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(100, 200, 255, 0.2);
+        }
+        
+        .slider-container {
+            margin-bottom: 10px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #aaddff;
+            font-size: 0.9rem;
+        }
+        
+        input[type="range"] {
+            width: 180px;
+            height: 6px;
+            background: rgba(100, 150, 255, 0.2);
+            border-radius: 3px;
+            outline: none;
+        }
+        
+        .fps-counter {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(10, 10, 26, 0.7);
+            padding: 10px 15px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(100, 200, 255, 0.2);
+        }
+        
+        @media (max-width: 768px) {
+            .canvas-container {
+                width: 95vw;
+                height: 60vh;
+            }
+            
+            h1 {
+                font-size: 1.8rem;
+            }
+            
+            .performance-controls {
+                position: relative;
+                top: auto;
+                right: auto;
+                margin-top: 15px;
+                width: 90%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>优化版圣诞树粒子交互</h1>
+            <p>性能优化版本 - 减少卡顿</p>
+        </header>
+        
+        <div class="fps-counter">
+            帧率: <span id="fps">0</span> FPS
+        </div>
+        
+        <div class="performance-controls">
+            <h3>性能控制</h3>
+            <div class="slider-container">
+                <label for="particleCount">粒子数量: <span id="countValue">100</span></label>
+                <input type="range" id="particleCount" min="20" max="300" value="100" step="10">
+            </div>
+            <div class="slider-container">
+                <label for="interactionRange">交互范围: <span id="rangeValue">150</span>px</label>
+                <input type="range" id="interactionRange" min="50" max="300" value="150" step="10">
+            </div>
+            <div class="slider-container">
+                <label for="quality">渲染质量: <span id="qualityValue">中</span></label>
+                <input type="range" id="quality" min="1" max="3" value="2" step="1">
+            </div>
+            <button id="toggleTrails">开启拖尾效果</button>
+        </div>
+        
+        <div class="canvas-container">
+            <canvas id="treeCanvas"></canvas>
+            <canvas id="particleCanvas"></canvas>
+        </div>
+        
+        <div class="controls">
+            <button id="attractionBtn">引力模式</button>
+            <button id="repulsionBtn">斥力模式</button>
+            <button id="orbitBtn">轨道模式</button>
+            <button id="snowBtn">雪花模式</button>
+            <button id="resetBtn">重置粒子</button>
+        </div>
+        
+        <div class="performance-info">
+            粒子数量: <span id="particleCountDisplay">0</span> | 内存: <span id="memoryUsage">0</span> MB
+        </div>
+    </div>
+
+    <script>
+        // ========== 性能优化设置 ==========
+        const PERFORMANCE_SETTINGS = {
+            particleCount: 100,          // 减少默认粒子数量
+            interactionRange: 150,       // 交互范围
+            quality: 2,                  // 渲染质量: 1=低, 2=中, 3=高
+            enableTrails: false,         // 拖尾效果默认关闭
+            maxParticles: 300,           // 最大粒子数量限制
+            frameSkip: 1,                // 帧跳过设置，1=每帧都渲染
+            useOptimizedMath: true       // 使用优化的数学计算
+        };
+        
+        // 获取Canvas元素和上下文
+        const treeCanvas = document.getElementById('treeCanvas');
+        const particleCanvas = document.getElementById('particleCanvas');
+        const treeCtx = treeCanvas.getContext('2d');
+        const particleCtx = particleCanvas.getContext('2d');
+        
+        // 设置Canvas尺寸
+        function resizeCanvases() {
+            const container = document.querySelector('.canvas-container');
+            treeCanvas.width = particleCanvas.width = container.clientWidth;
+            treeCanvas.height = particleCanvas.height = container.clientHeight;
+        }
+        
+        // 初始调整尺寸
+        resizeCanvases();
+        window.addEventListener('resize', resizeCanvases);
+        
+        // 绘制圣诞树 (只绘制一次，不每帧重绘)
+        function drawChristmasTree() {
+            const width = treeCanvas.width;
+            const height = treeCanvas.height;
+            
+            // 清空画布
+            treeCtx.clearRect(0, 0, width, height);
+            
+            // 树的位置
+            const treeX = width / 2;
+            const treeBaseY = height * 0.7;
+            const treeHeight = height * 0.5;
+            
+            // 绘制树干
+            treeCtx.fillStyle = '#8B4513';
+            treeCtx.fillRect(treeX - 15, treeBaseY, 30, 40);
+            
+            // 绘制树冠（简化的三角形）
+            const layers = 4; // 减少层数
+            const layerHeight = treeHeight / layers;
+            
+            for (let i = 0; i < layers; i++) {
+                const layerWidth = (layers - i) * 25;
+                const layerY = treeBaseY - i * layerHeight;
+                
+                // 简化颜色，不使用渐变
+                const greenIntensity = 100 + i * 20;
+                treeCtx.fillStyle = `rgb(0, ${greenIntensity}, 0)`;
+                
+                // 绘制三角形
+                treeCtx.beginPath();
+                treeCtx.moveTo(treeX, layerY - layerHeight);
+                treeCtx.lineTo(treeX - layerWidth, layerY);
+                treeCtx.lineTo(treeX + layerWidth, layerY);
+                treeCtx.closePath();
+                treeCtx.fill();
+                
+                // 减少装饰品数量
+                if (i < layers - 1 && i % 2 === 0) {
+                    const decorationColors = ['#ff3366', '#ffcc00', '#33ccff'];
+                    
+                    for (let j = 0; j < 2; j++) {
+                        const decorationX = treeX - layerWidth/2 + (layerWidth * j);
+                        const decorationY = layerY - layerHeight/2;
+                        
+                        treeCtx.beginPath();
+                        treeCtx.arc(decorationX, decorationY, 5, 0, Math.PI * 2);
+                        treeCtx.fillStyle = decorationColors[j % decorationColors.length];
+                        treeCtx.fill();
+                    }
+                }
+            }
+            
+            // 绘制树顶星星
+            treeCtx.beginPath();
+            // 简化的星星绘制
+            for (let i = 0; i < 5; i++) {
+                const angle = (Math.PI * 2 * i) / 5 - Math.PI / 2;
+                const radius = 12;
+                const x = treeX + Math.cos(angle) * radius;
+                const y = treeBaseY - treeHeight + Math.sin(angle) * radius;
+                
+                if (i === 0) {
+                    treeCtx.moveTo(x, y);
+                } else {
+                    treeCtx.lineTo(x, y);
+                }
+            }
+            treeCtx.closePath();
+            
+            treeCtx.fillStyle = '#ffcc00';
+            treeCtx.fill();
+        }
+        
+        // 粒子系统
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 1.5;
+                this.vy = (Math.random() - 0.5) * 1.5;
+                this.radius = Math.random() * 3 + 1; // 减小粒子大小
+                this.color = color;
+                this.originalColor = color;
+                this.life = 1.0;
+                this.decay = Math.random() * 0.003 + 0.001; // 减慢衰减
+                this.gravity = 0.03;
+                this.type = Math.floor(Math.random() * 2); // 减少粒子类型
+                this.speedLimit = 3; // 限制最大速度
+            }
+            
+            // 使用优化的距离计算（避免平方根运算）
+            fastDistance(dx, dy) {
+                // 对于交互判断，可以使用平方距离比较
+                return dx * dx + dy * dy;
+            }
+            
+            update(mouseX, mouseY, mode, interactionRange, interactionRangeSquared) {
+                // 应用生命衰减
+                this.life -= this.decay;
+                if (this.life <= 0) return false;
+                
+                // 计算与鼠标的距离（使用平方距离优化）
+                const dx = mouseX - this.x;
+                const dy = mouseY - this.y;
+                const distanceSquared = dx * dx + dy * dy;
+                
+                // 只有在有效范围内才进行交互计算
+                if (distanceSquared < interactionRangeSquared) {
+                    // 不同模式的不同行为
+                    if (mode === 'attraction') {
+                        // 引力模式：被鼠标吸引
+                        const distance = Math.sqrt(distanceSquared);
+                        const force = 0.3; // 减小作用力
+                        this.vx += (dx / distance) * force;
+                        this.vy += (dy / distance) * force;
+                    } else if (mode === 'repulsion') {
+                        // 斥力模式：被鼠标排斥
+                        const distance = Math.sqrt(distanceSquared);
+                        const force = 0.3;
+                        this.vx -= (dx / distance) * force;
+                        this.vy -= (dy / distance) * force;
+                    } else if (mode === 'orbit') {
+                        // 轨道模式：围绕鼠标旋转
+                        const distance = Math.sqrt(distanceSquared);
+                        const force = 0.2;
+                        this.vx += (-dy / distance) * force;
+                        this.vy += (dx / distance) * force;
+                    }
+                }
+                
+                // 雪花模式：向下飘落
+                if (mode === 'snow') {
+                    this.vy += this.gravity;
+                    this.vx *= 0.98;
+                }
+                
+                // 边界处理（简化）
+                if (this.x < this.radius) {
+                    this.x = this.radius;
+                    this.vx = Math.abs(this.vx) * 0.8;
+                } else if (this.x > particleCanvas.width - this.radius) {
+                    this.x = particleCanvas.width - this.radius;
+                    this.vx = -Math.abs(this.vx) * 0.8;
+                }
+                
+                if (this.y < this.radius) {
+                    this.y = this.radius;
+                    this.vy = Math.abs(this.vy) * 0.8;
+                } else if (this.y > particleCanvas.height - this.radius) {
+                    this.y = particleCanvas.height - this.radius;
+                    this.vy = -Math.abs(this.vy) * 0.8;
+                }
+                
+                // 限制速度
+                const speedSquared = this.vx * this.vx + this.vy * this.vy;
+                if (speedSquared > this.speedLimit * this.speedLimit) {
+                    const speed = Math.sqrt(speedSquared);
+                    this.vx = (this.vx / speed) * this.speedLimit;
+                    this.vy = (this.vy / speed) * this.speedLimit;
+                }
+                
+                // 应用速度
+                this.x += this.vx;
+                this.y += this.vy;
+                
+                // 应用空气阻力
+                this.vx *= 0.98;
+                this.vy *= 0.98;
+                
+                // 根据生命值调整颜色
+                const alpha = this.life * 0.8;
+                this.color = this.originalColor.replace('rgb', 'rgba').replace(')', `, ${alpha})`);
+                
+                return true;
+            }
+            
+            draw(ctx, quality) {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                
+                // 根据质量设置选择绘制方式
+                if (quality >= 2) {
+                    // 中等或高质量：使用填充
+                    ctx.fillStyle = this.color;
+                    ctx.fill();
+                    
+                    if (quality >= 3) {
+                        // 高质量：添加发光效果
+                        ctx.shadowColor = this.color;
+                        ctx.shadowBlur = 8;
+                        ctx.fill();
+                        ctx.shadowBlur = 0;
+                    }
+                } else {
+                    // 低质量：只绘制简单圆形
+                    ctx.fillStyle = this.color;
+                    ctx.fill();
+                }
+            }
+        }
+        
+        // 粒子系统管理
+        class ParticleSystem {
+            constructor() {
+                this.particles = [];
+                this.mode = 'attraction';
+                this.mouseX = particleCanvas.width / 2;
+                this.mouseY = particleCanvas.height / 2;
+                this.colors = [
+                    '#ff3366', // 红色
+                    '#33ccff', // 蓝色
+                    '#ffcc00', // 黄色
+                    '#66ff66'  // 绿色
+                ];
+                this.interactionRange = PERFORMANCE_SETTINGS.interactionRange;
+                this.interactionRangeSquared = this.interactionRange * this.interactionRange;
+            }
+            
+            addParticle(x, y, color) {
+                if (this.particles.length >= PERFORMANCE_SETTINGS.maxParticles) {
+                    // 移除最老的粒子
+                    this.particles.shift();
+                }
+                const particleColor = color || this.colors[Math.floor(Math.random() * this.colors.length)];
+                this.particles.push(new Particle(x, y, particleColor));
+            }
+            
+            addExplosion(x, y, count = 20) {
+                for (let i = 0; i < count; i++) {
+                    this.addParticle(x, y);
+                }
+            }
+            
+            update() {
+                // 批量更新粒子
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    if (!this.particles[i].update(this.mouseX, this.mouseY, this.mode, this.interactionRange, this.interactionRangeSquared)) {
+                        this.particles.splice(i, 1);
+                    }
+                }
+                
+                // 更新粒子计数显示
+                document.getElementById('particleCountDisplay').textContent = this.particles.length;
+            }
+            
+            draw(ctx, quality, enableTrails) {
+                // 根据设置决定是否清除画布
+                if (!enableTrails) {
+                    // 不清除画布，使用半透明矩形创造拖尾效果
+                    ctx.fillStyle = 'rgba(10, 10, 26, 0.1)';
+                    ctx.fillRect(0, 0, particleCanvas.width, particleCanvas.height);
+                } else {
+                    // 清除画布，无拖尾效果
+                    ctx.clearRect(0, 0, particleCanvas.width, particleCanvas.height);
+                }
+                
+                // 批量绘制粒子
+                for (const particle of this.particles) {
+                    particle.draw(ctx, quality);
+                }
+            }
+            
+            setMode(mode) {
+                this.mode = mode;
+            }
+            
+            setMousePosition(x, y) {
+                this.mouseX = x;
+                this.mouseY = y;
+            }
+            
+            clear() {
+                this.particles = [];
+            }
+            
+            generateParticles(count) {
+                const width = particleCanvas.width;
+                const height = particleCanvas.height;
+                
+                // 生成指定数量的粒子
+                for (let i = 0; i < count; i++) {
+                    const x = Math.random() * width;
+                    const y = Math.random() * height;
+                    this.addParticle(x, y);
+                }
+            }
+            
+            setInteractionRange(range) {
+                this.interactionRange = range;
+                this.interactionRangeSquared = range * range;
+            }
+        }
+        
+        // 初始化粒子系统
+        const particleSystem = new ParticleSystem();
+        
+        // 生成初始粒子
+        particleSystem.generateParticles(PERFORMANCE_SETTINGS.particleCount);
+        
+        // 性能优化：节流鼠标事件
+        let mouseMoveTimer = null;
+        particleCanvas.addEventListener('mousemove', (e) => {
+            // 使用节流减少事件处理频率
+            if (mouseMoveTimer) return;
+            
+            mouseMoveTimer = setTimeout(() => {
+                const rect = particleCanvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                
+                particleSystem.setMousePosition(x, y);
+                
+                // 减少鼠标移动时添加粒子的概率
+                if (Math.random() > 0.8 && particleSystem.particles.length < PERFORMANCE_SETTINGS.maxParticles) {
+                    particleSystem.addParticle(x, y);
+                }
+                
+                mouseMoveTimer = null;
+            }, 16); // 约60fps
+        });
+        
+        // 鼠标点击事件 - 爆炸效果
+        particleCanvas.addEventListener('click', (e) => {
+            const rect = particleCanvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            particleSystem.addExplosion(x, y, 30);
+        });
+        
+        // 控制按钮事件
+        document.getElementById('attractionBtn').addEventListener('click', () => {
+            particleSystem.setMode('attraction');
+            updateButtonStyles('attractionBtn');
+        });
+        
+        document.getElementById('repulsionBtn').addEventListener('click', () => {
+            particleSystem.setMode('repulsion');
+            updateButtonStyles('repulsionBtn');
+        });
+        
+        document.getElementById('orbitBtn').addEventListener('click', () => {
+            particleSystem.setMode('orbit');
+            updateButtonStyles('orbitBtn');
+        });
+        
+        document.getElementById('snowBtn').addEventListener('click', () => {
+            particleSystem.setMode('snow');
+            updateButtonStyles('snowBtn');
+        });
+        
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            particleSystem.clear();
+            particleSystem.generateParticles(PERFORMANCE_SETTINGS.particleCount);
+        });
+        
+        // 性能控制事件
+        document.getElementById('particleCount').addEventListener('input', (e) => {
+            const count = parseInt(e.target.value);
+            document.getElementById('countValue').textContent = count;
+            
+            // 调整粒子数量
+            const currentCount = particleSystem.particles.length;
+            if (currentCount > count) {
+                // 减少粒子数量
+                particleSystem.particles = particleSystem.particles.slice(0, count);
+            } else if (currentCount < count) {
+                // 增加粒子数量
+                const width = particleCanvas.width;
+                const height = particleCanvas.height;
+                for (let i = currentCount; i < count; i++) {
+                    const x = Math.random() * width;
+                    const y = Math.random() * height;
+                    particleSystem.addParticle(x, y);
+                }
+            }
+            
+            PERFORMANCE_SETTINGS.particleCount = count;
+        });
+        
+        document.getElementById('interactionRange').addEventListener('input', (e) => {
+            const range = parseInt(e.target.value);
+            document.getElementById('rangeValue').textContent = range;
+            particleSystem.setInteractionRange(range);
+        });
+        
+        document.getElementById('quality').addEventListener('input', (e) => {
+            const quality = parseInt(e.target.value);
+            const qualityText = ['低', '中', '高'][quality - 1];
+            document.getElementById('qualityValue').textContent = qualityText;
+            PERFORMANCE_SETTINGS.quality = quality;
+        });
+        
+        document.getElementById('toggleTrails').addEventListener('click', function() {
+            PERFORMANCE_SETTINGS.enableTrails = !PERFORMANCE_SETTINGS.enableTrails;
+            this.textContent = PERFORMANCE_SETTINGS.enableTrails ? '关闭拖尾效果' : '开启拖尾效果';
+        });
+        
+        // 更新按钮样式
+        function updateButtonStyles(activeId) {
+            const buttons = document.querySelectorAll('button');
+            buttons.forEach(btn => {
+                if (btn.id === activeId) {
+                    btn.style.background = 'rgba(80, 160, 255, 0.9)';
+                    btn.style.boxShadow = '0 0 10px rgba(0, 150, 255, 0.7)';
+                } else {
+                    btn.style.background = 'rgba(30, 60, 120, 0.7)';
+                    btn.style.boxShadow = 'none';
+                }
+            });
+        }
+        
+        // 初始设置激活按钮
+        updateButtonStyles('attractionBtn');
+        
+        // 绘制静态圣诞树
+        drawChristmasTree();
+        
+        // 帧率计算
+        let fps = 0;
+        let lastTime = 0;
+        let frameCount = 0;
+        
+        // 内存使用估算
+        function estimateMemoryUsage() {
+            // 每个粒子大约占用100字节
+            const particleMemory = particleSystem.particles.length * 100;
+            // Canvas内存占用估算
+            const canvasMemory = particleCanvas.width * particleCanvas.height * 4;
+            return ((particleMemory + canvasMemory) / (1024 * 1024)).toFixed(1);
+        }
+        
+        // 动画循环
+        function animate(currentTime) {
+            // 计算帧率
+            if (lastTime === 0) lastTime = currentTime;
+            frameCount++;
+            
+            if (currentTime - lastTime >= 1000) {
+                fps = frameCount;
+                frameCount = 0;
+                lastTime = currentTime;
+                
+                // 更新显示
+                document.getElementById('fps').textContent = fps;
+                document.getElementById('memoryUsage').textContent = estimateMemoryUsage();
+            }
+            
+            // 更新粒子系统
+            particleSystem.update();
+            
+            // 绘制粒子
+            particleSystem.draw(particleCtx, PERFORMANCE_SETTINGS.quality, PERFORMANCE_SETTINGS.enableTrails);
+            
+            requestAnimationFrame(animate);
+        }
+        
+        // 开始动画
+        requestAnimationFrame(animate);
+        
+        // 初始调整
+        setTimeout(() => {
+            resizeCanvases();
+            drawChristmasTree();
+        }, 100);
+    </script>
+</body>
+</html>
